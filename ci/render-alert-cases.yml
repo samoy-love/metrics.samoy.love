@@ -2,6 +2,18 @@
 # Gauges come from render_history windows, not increments of the jobs queue.
 evaluation_interval: 1m
 tests:
+  - name: Reboot reminder clears between hourly history samples
+    interval: 5m
+    input_series:
+      - series: 'node_reboot_required{job="node-host",instance="host"}'
+        values: '1+0x2016 0'
+    promql_expr_test:
+      - rule_uid: hw-reboot-required
+        eval_time: 7d
+        exp_samples:
+          - { labels: '{}', value: 1 }
+      - { rule_uid: hw-reboot-required, eval_time: 168h5m, exp_samples: [] }
+
   - name: Exporter responds while a required collector fails or disappears
     interval: 1m
     input_series:
