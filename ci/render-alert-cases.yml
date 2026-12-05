@@ -2,6 +2,36 @@
 # Gauges come from render_history windows, not increments of the jobs queue.
 evaluation_interval: 1m
 tests:
+  - name: Exporter responds while a required collector fails or disappears
+    interval: 1m
+    input_series:
+      - series: 'up{job="cs2-postgres",instance="db"}'
+        values: '1+0x12'
+      - series: 'pg_scrape_collector_success{job="cs2-postgres",instance="db",collector="stat_bgwriter"}'
+        values: '1 0+0x5 stale'
+      - series: 'up{job="cs2-win",instance="win"}'
+        values: '1+0x12'
+      - series: 'windows_cpu_time_total{job="cs2-win",instance="win",mode="idle"}'
+        values: '10 stale'
+      - series: 'windows_cpu_time_seconds_total{job="cs2-win",instance="win",mode="idle"}'
+        values: '_ 15+1x3 stale'
+    promql_expr_test:
+      - { rule_uid: cs2-postgres-collector, eval_time: 0m, exp_samples: [] }
+      - rule_uid: cs2-postgres-collector
+        eval_time: 3m
+        exp_samples:
+          - { labels: 'pg_scrape_collector_success{collector="stat_bgwriter",instance="db",job="cs2-postgres"}', value: 0 }
+      - rule_uid: cs2-postgres-collector
+        eval_time: 10m
+        exp_samples:
+          - { labels: 'up{collector="stat_bgwriter",instance="db",job="cs2-postgres"}', value: 1 }
+      - { rule_uid: hw-win-cpu-missing, eval_time: 0m, exp_samples: [] }
+      - { rule_uid: hw-win-cpu-missing, eval_time: 2m, exp_samples: [] }
+      - rule_uid: hw-win-cpu-missing
+        eval_time: 8m
+        exp_samples:
+          - { labels: 'up{instance="win",job="cs2-win"}', value: 1 }
+
   - name: Night delivery backlog is not a stalled worker
     interval: 1m
     input_series:

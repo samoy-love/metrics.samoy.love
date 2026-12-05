@@ -1031,6 +1031,35 @@ groups:
         labels: { severity: warning, area: server }
         annotations: { summary: "Запись на NVMe больше 1,1 ТБ за сутки", description: "При такой записи ресурс Kingston (1000 ТБ) уйдёт меньше чем за 2,5 года. 19.09.2026 было около 437 ГБ в сутки на диск. Искать, кто пишет: запись по инстансам и датасетам.", value: '{{ if $values.A }}{{ humanize1024 $values.A.Value }}Б{{ else }}нет данных{{ end }}', threshold: "больше 1,1 ТБ, держится 1 ч", runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#hw-nvme-write-rate-high", __dashboardUid__: "samoylove-hardware", __panelId__: "25" }
 
+      - uid: hw-win-cpu-missing
+        title: "Сервер: пропали метрики процессора Windows"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: samoylove-prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              expr: '(up{job="cs2-win"} == 1) unless on (job, instance) (windows_cpu_time_seconds_total{job="cs2-win",mode="idle"} or windows_cpu_time_total{job="cs2-win",mode="idle"})'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [-1000000000] }
+                  operator: { type: and }
+                  query: { params: [C] }
+                  reducer: { type: last }
+                  type: query
+              refId: C
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels: { severity: warning, area: server }
+        annotations: { summary: "Экспортёр Windows отвечает, но загрузку процессора измерить нельзя", description: "Проверьте сборщик cpu и имена счётчиков на cs2-win. На панели ожидаются ряды по логическим процессорам с режимом idle.", threshold: "держится 5 мин", runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#hw-win-cpu-missing", __dashboardUid__: "samoylove-hardware", __panelId__: "73" }
+
       - uid: hw-win-exporter-down
         title: "Сервер: cs2-win не отдаёт метрики"
         condition: C
@@ -2659,6 +2688,35 @@ groups:
         for: 5m
         labels: { severity: critical, area: cs2 }
         annotations: { summary: "Служба cs2-api не отвечает на сбор метрик", description: "Для игрока это полностью недоступный сайт: ни разбора, ни истории, ни входа. Смотреть journalctl -u cs2-api в контейнере cs2; выкатка откатывается сама, если не поднялся healthz.", threshold: "держится 5 мин", runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#cs2-api-down", __dashboardUid__: "samoylove-cs2", __panelId__: "100" }
+      - uid: cs2-postgres-collector
+        title: "Пристрелка: неполная статистика PostgreSQL"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: samoylove-prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              expr: '(pg_scrape_collector_success{job="cs2-postgres"} == 0) or label_replace(((up{job="cs2-postgres"} == 1) unless on (job, instance) pg_scrape_collector_success{job="cs2-postgres",collector="stat_bgwriter"}), "collector", "stat_bgwriter", "job", ".+")'
+              instant: true
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [-1000000000] }
+                  operator: { type: and }
+                  query: { params: [C] }
+                  reducer: { type: last }
+                  type: query
+              refId: C
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels: { severity: warning, area: cs2 }
+        annotations: { summary: "PostgreSQL не отдаёт часть статистики", description: "Проверьте метку collector и журнал prometheus-postgres-exporter в контейнере cs2. После смены версии PostgreSQL проверьте совместимость запросов экспортёра.", threshold: "держится 5 мин", runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#cs2-postgres-collector", __dashboardUid__: "samoylove-cs2", __panelId__: "402" }
+
       - uid: cs2-not-ready
         title: "Пристрелка: сервис не подключился к базам"
         condition: C
