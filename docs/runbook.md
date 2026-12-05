@@ -1014,7 +1014,7 @@ rate(node_vmstat_pswpin{job="node-host"}[5m]) > 1000 and rate(node_vmstat_pswpou
 <details><summary>Условие</summary>
 
 ```promql
-min_over_time((max(node_reboot_required{job="node-host"}) or vector(0))[7d:1h]) > 0
+(max(node_reboot_required{job="node-host"}) > 0) and (min_over_time((max(node_reboot_required{job="node-host"}) or vector(0))[7d:1h]) > 0)
 ```
 
 Держится: 1h · группа `infra-hardware` · uid `hw-reboot-required`
