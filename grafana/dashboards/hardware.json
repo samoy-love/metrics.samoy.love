@@ -4077,12 +4077,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(windows_cpu_time_total{job=\"cs2-win\",mode!=\"idle\"}[5m]))",
+          "expr": "sum(clamp(1 - (rate(windows_cpu_time_seconds_total{job=\"cs2-win\",mode=\"idle\"}[5m]) or on (instance, core) rate(windows_cpu_time_total{job=\"cs2-win\",mode=\"idle\"}[5m])), 0, 1))",
           "legendFormat": "вся машина"
         },
         {
           "refId": "B",
-          "expr": "sum by (process) (rate(windows_process_cpu_time_total{job=\"cs2-win\"}[5m]))",
+          "expr": "sum by (process) (rate(windows_process_cpu_time_seconds_total{job=\"cs2-win\"}[5m]) or on (instance, process, process_id, mode) rate(windows_process_cpu_time_total{job=\"cs2-win\"}[5m]))",
           "legendFormat": "{{process}}"
         }
       ],

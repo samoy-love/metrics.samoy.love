@@ -8,8 +8,8 @@
 **для сведения** — не требует действий.
 
 - [CI](#ci-area) — 11
-- [Сервер](#server-area) — 40
-- [Пристрелка](#cs2-area) — 68
+- [Сервер](#server-area) — 41
+- [Пристрелка](#cs2-area) — 69
 - [Сайты и проекты](#sites-area) — 39
 - [Мониторинг](#monitoring-area) — 18
 
@@ -818,6 +818,26 @@ rate(incus_cgroup_memory_stall_seconds_total{kind="full",name=~"cs2|web|host:sys
 ```
 
 Держится: 10m · группа `infra-hardware` · uid `hw-prod-memory-pressure`
+
+</details>
+
+<a id="hw-win-cpu-missing"></a>
+
+### Сервер: пропали метрики процессора Windows
+
+**предупреждение** · порог: держится 5 мин · панель: [Сервер — хост, диски, контейнеры, машины рендера → Windows: процессор](https://metrics.samoy.love/d/samoylove-hardware?viewPanel=73)
+
+**Что случилось.** Экспортёр Windows отвечает, но загрузку процессора измерить нельзя
+
+**Что это значит и что делать.** Проверьте сборщик cpu и имена счётчиков на cs2-win. На панели ожидаются ряды по логическим процессорам с режимом idle.
+
+<details><summary>Условие</summary>
+
+```promql
+(up{job="cs2-win"} == 1) unless on (job, instance) (windows_cpu_time_seconds_total{job="cs2-win",mode="idle"} or windows_cpu_time_total{job="cs2-win",mode="idle"})
+```
+
+Держится: 5m · группа `infra-hardware` · uid `hw-win-cpu-missing`
 
 </details>
 
@@ -1882,6 +1902,26 @@ cs2_steam_profiles_stale > 50
 ```
 
 Держится: 15m · группа `product-cs2` · uid `cs2-codes-rebind`
+
+</details>
+
+<a id="cs2-postgres-collector"></a>
+
+### Пристрелка: неполная статистика PostgreSQL
+
+**предупреждение** · порог: держится 5 мин · панель: [Пристрелка — cs.samoy.love → Базы готовы](https://metrics.samoy.love/d/samoylove-cs2?viewPanel=402)
+
+**Что случилось.** PostgreSQL не отдаёт часть статистики
+
+**Что это значит и что делать.** Проверьте метку collector и журнал prometheus-postgres-exporter в контейнере cs2. После смены версии PostgreSQL проверьте совместимость запросов экспортёра.
+
+<details><summary>Условие</summary>
+
+```promql
+(pg_scrape_collector_success{job="cs2-postgres"} == 0) or label_replace(((up{job="cs2-postgres"} == 1) unless on (job, instance) pg_scrape_collector_success{job="cs2-postgres",collector="stat_bgwriter"}), "collector", "stat_bgwriter", "job", ".+")
+```
+
+Держится: 5m · группа `product-cs2` · uid `cs2-postgres-collector`
 
 </details>
 
