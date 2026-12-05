@@ -77,7 +77,7 @@ services:
         max-file: "3"
 
   grafana:
-    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     container_name: samoylove-grafana
     restart: unless-stopped
     depends_on:
@@ -151,7 +151,7 @@ services:
     # достаёт и снаружи недоступен. Нужен исключительно ради скриншота к
     # алерту (see GF_RENDERING_* выше); без него Grafana просто не приложит
     # картинку и пришлёт текстовое сообщение, как раньше.
-    image: grafana/grafana-image-renderer:v5.12.11@sha256:cfa6c8f63e6d626f90208f2880f15bd5facc279daec1b9bb642af07aa850d95e
+    image: grafana/grafana-image-renderer:v5.12.12@sha256:7ec15ea713a82d0cc16aaf1575b5416a6f8b178f475f4d1685e3322a5ce3fae3
     container_name: samoylove-renderer
     restart: unless-stopped
     env_file:
@@ -198,7 +198,7 @@ services:
     logging: *default-logging
 
   node-exporter:
-    image: prom/node-exporter:v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     container_name: samoylove-node-exporter
     restart: unless-stopped
     pid: host
