@@ -771,6 +771,51 @@ tests:
       - labels: status_check_up{check="snakes-health"}
         value: 0
 
+  - name: Windows commit headroom with free RAM and changing limit
+    interval: 1m
+    input_series:
+    - series: windows_memory_committed_bytes{job="cs2-win",instance="win"}
+      values: 950 980 950 960 960 960 960
+    - series: windows_memory_commit_limit_bytes{job="cs2-win",instance="win"}
+      values: 1000+0x5 2000
+    - series: windows_memory_available_bytes{job="cs2-win",instance="win"}
+      values: 400+0x6
+    - series: windows_memory_committed_bytes{job="cs2-win",instance="absent-limit"}
+      values: 960+0x6
+    - series: windows_memory_committed_bytes{job="cs2-win",instance="zero-limit"}
+      values: 960+0x6
+    - series: windows_memory_commit_limit_bytes{job="cs2-win",instance="zero-limit"}
+      values: 0+0x6
+    promql_expr_test:
+    - rule_uid: hw-win-commit-limit
+      eval_time: 2m
+      exp_samples: []
+    - rule_uid: hw-win-commit-limit
+      eval_time: 5m
+      exp_samples:
+      - labels: '{job="cs2-win",instance="win"}'
+        value: 0.96
+    - dashboard_panel: hardware:74:E
+      eval_time: 6m
+      exp_samples:
+      - labels: '{}'
+        value: 2000
+    alert_rule_test:
+    - alertname: hw-win-commit-limit
+      eval_time: 4m
+      exp_alerts: []
+    - alertname: hw-win-commit-limit
+      eval_time: 5m
+      exp_alerts:
+      - exp_labels:
+          job: cs2-win
+          instance: win
+          area: server
+          severity: warning
+    - alertname: hw-win-commit-limit
+      eval_time: 6m
+      exp_alerts: []
+
   - name: Windows available RAM 600 with commit above physical
     interval: 1m
     input_series:

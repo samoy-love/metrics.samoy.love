@@ -8,7 +8,7 @@
 **для сведения** — не требует действий.
 
 - [CI](#ci-area) — 11
-- [Сервер](#server-area) — 41
+- [Сервер](#server-area) — 42
 - [Пристрелка](#cs2-area) — 69
 - [Сайты и проекты](#sites-area) — 39
 - [Мониторинг](#monitoring-area) — 18
@@ -518,6 +518,26 @@ node_hwmon_temp_celsius{sensor="temp1"} * on(chip) group_left(chip_name) node_hw
 ```
 
 Держится: 10m · группа `infra-hardware` · uid `hw-nvme-temp-high`
+
+</details>
+
+<a id="hw-win-commit-limit"></a>
+
+### Сервер: Windows исчерпывает лимит выделения памяти
+
+**предупреждение** · порог: Занято больше 95% лимита в течение 2 минут · панель: [Сервер — хост, диски, контейнеры, машины рендера → Windows: память](https://metrics.samoy.love/d/samoylove-hardware?viewPanel=74)
+
+**Что случилось.** Windows почти исчерпала лимит выделения памяти
+
+**Что это значит и что делать.** Windows может отказать приложению или Центру обновления в выделении памяти даже при свободной RAM. Сверить размер выделенной памяти с лимитом на графике, проверить событие 2004 и процессы с большим объёмом частной памяти. Перед остановкой простаивающего рендера проверить очередь заданий.
+
+<details><summary>Условие</summary>
+
+```promql
+windows_memory_committed_bytes{job="cs2-win"} / (windows_memory_commit_limit_bytes{job="cs2-win"} > 0) > 0.95
+```
+
+Держится: 2m · группа `infra-hardware` · uid `hw-win-commit-limit`
 
 </details>
 
