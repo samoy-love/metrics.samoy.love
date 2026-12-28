@@ -1929,16 +1929,16 @@ cs2_steam_profiles_stale > 50
 
 ### Пристрелка: обновление игры на машине рендера не встало
 
-**предупреждение** · порог: дольше 3 ч, держится 5 мин · панель: [Пристрелка — cs.samoy.love → Движок съёмки](https://metrics.samoy.love/d/samoylove-cs2?viewPanel=911)
+**предупреждение** · порог: Windows — 30 мин, Linux — 3 ч с учётом расписания. Выдержка 5 мин · панель: [Пристрелка — cs.samoy.love → Движок съёмки](https://metrics.samoy.love/d/samoylove-cs2?viewPanel=911)
 
 **Что случилось.** Steam ждёт поставить обновление CS2 на машине рендера (машина — метка engine)
 
-**Что это значит и что делать.** Пока оно не встало, новые демки не читаются старой игрой, а новая HLAE, собранная под новую игру, её не поднимает. На cs2-win: мягко остановить работника (C:\cs2\stop-render.ps1), запустить CS2 через Steam разовой задачей в сеансе render (steam://run/730), дождаться, когда buildid в appmanifest_730.acf сравняется с TargetBuildID, погасить игру и запустить задачу cs2-render — проба при старте проверит движок. Если HLAE под новую игру ещё нет, проба упадёт, и заказы уйдут на Linux. На Linux — смотреть клиент Steam в cs2-render. Карточка машины в админке cs2 пишет, какая сборка ждёт.
+**Что это значит и что делать.** Пока оно не встало, новые демки не читаются старой игрой, а новая HLAE, собранная под новую игру, её не поднимает. На cs2-win: мягко остановить работника (C:\cs2\stop-render.ps1), запустить CS2 через Steam разовой задачей в сеансе render (steam://run/730), дождаться, когда buildid в appmanifest_730.acf сравняется с TargetBuildID, погасить игру и запустить задачу cs2-render — проба при старте проверит движок. Если HLAE под новую игру ещё нет, проба упадёт, и заказы уйдут на Linux. На Linux проверьте Steam и журнал cs2-render-update. Пока срок плановой загрузки ещё впереди, тревога ждёт до этого срока, максимум 12 часов от появления обновления. Если расписание не прочитано или старше четырёх минут, действует обычный порог.
 
 <details><summary>Условие</summary>
 
 ```promql
-cs2_render_game_update_seconds{engine="hlae"} > 1800 or cs2_render_game_update_seconds{engine="linux"} > 10800
+cs2_render_game_update_seconds{engine="hlae"} > 1800 or ( cs2_render_game_update_seconds{engine="linux"} > 10800 unless on(engine) ( cs2_steam_scheduled_timestamp_seconds{instance="cs2-render",job="node-containers",engine="linux"} > time() and on(instance, job, engine) abs(time() - cs2_steam_checked_timestamp_seconds) < 240 and on(engine) cs2_render_game_update_seconds{engine="linux"} < 43200 ) )
 ```
 
 Держится: 5m · группа `product-cs2` · uid `cs2-render-game-update-stuck`
@@ -2078,7 +2078,7 @@ cs2_worker_enabled{worker=~"коды|сводки|скачивание"} == 0
 <details><summary>Условие</summary>
 
 ```promql
-(time() - cs2_worker_last_success_timestamp_seconds{worker!="доставка"} > 21600) and on(worker) min_over_time(cs2_worker_backlog[6h]) > 0 unless on(worker) cs2_worker_enabled == 0
+( time() - (max_over_time(cs2_worker_last_success_timestamp_seconds{worker!="доставка"}[6h]) > 0) > 21600 or ( max_over_time(cs2_worker_last_success_timestamp_seconds{worker!="доставка"}[6h]) == 0 and on(worker) cs2_worker_backlog offset 6h > 0 ) ) and on(worker) cs2_worker_last_success_timestamp_seconds and on(worker) min_over_time(cs2_worker_backlog[6h]) > 0 unless on(worker) cs2_worker_enabled == 0
 ```
 
 Держится: 30m · группа `product-cs2` · uid `cs2-worker-silent`

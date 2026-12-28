@@ -72,3 +72,46 @@ class CollectorTests(unittest.TestCase):
         import yaml
         config = yaml.safe_load((Path(__file__).resolve().parents[1] / 'docker-compose.yml').read_text(encoding='utf-8'))
         self.assertEqual(set(collector.NAMES), {s['container_name'] for s in config['services'].values()})
+
+
+steam_spec = importlib.util.spec_from_file_location('steam_schedule', Path(__file__).resolve().parents[1] / 'server/cs2-steam-schedule.py')
+steam = importlib.util.module_from_spec(steam_spec)
+steam_spec.loader.exec_module(steam)
+
+
+class SteamScheduleTests(unittest.TestCase):
+    def manifest(self, flags=6, target=20, when=1100):
+        return (f'"AppState"\n{{\n\t"buildid"\t"10"\n\t"StateFlags"\t"{flags}"\n'
+                f'\t"TargetBuildID"\t"{target}"\n\t"ScheduledAutoUpdate"\t"{when}"\n}}\n').encode()
+
+    def test_planned_update_requires_a_valid_future_time_and_a_pending_build(self):
+        for flags, target, expected in ((6, 20, 1100), (6, 0, 1100), (4, 20, 1100),
+                                        (4, 10, 0), (4, 0, 0), (1030, 20, 0)):
+            self.assertEqual(steam.scheduled(self.manifest(flags, target), 1000), expected)
+        for when in (0, 999, 1000, 44201):
+            self.assertEqual(steam.scheduled(self.manifest(when=when), 1000), 0)
+
+    def test_missing_ambiguous_or_damaged_input_never_defers_an_alarm(self):
+        for data in (b'', self.manifest()[:-2], self.manifest() * 2,
+                     self.manifest().replace(b'StateFlags', b'other'),
+                     self.manifest().replace(b'1100', b'bad'),
+                     b' ' * steam.LIMIT + self.manifest()):
+            self.assertEqual(steam.scheduled(data, 1000), 0)
+        for exc in (FileNotFoundError(), subprocess.TimeoutExpired('head', 3)):
+            with patch.object(steam.subprocess, 'run', side_effect=exc):
+                self.assertEqual(steam.read_schedule(1000), 0)
+
+    def test_read_as_worker_and_publish_only_timestamps(self):
+        result = subprocess.CompletedProcess([], 0, self.manifest())
+        with patch.object(steam.subprocess, 'run', return_value=result) as reader:
+            self.assertEqual(steam.read_schedule(1000), 1100)
+            self.assertEqual(reader.call_args.kwargs['user'], 'render')
+            self.assertEqual(reader.call_args.kwargs['extra_groups'], [])
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / 'schedule.prom'
+            steam.write_metrics(out, 1000, 1100)
+            self.assertIn('cs2_steam_scheduled_timestamp_seconds{engine="linux"} 1100\n', out.read_text())
+            steam.write_metrics(out, 1001, 0)
+            self.assertIn('cs2_steam_checked_timestamp_seconds{engine="linux"} 1001\n', out.read_text())
+            self.assertNotIn('1100', out.read_text())
+            self.assertEqual(list(Path(root).iterdir()), [out])

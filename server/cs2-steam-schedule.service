@@ -1,0 +1,15 @@
+[Unit]
+Description=Read Steam's planned CS2 download time for node_exporter
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/cs2-steam-schedule.py
+TimeoutStartSec=10
+MemoryMax=64M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/prometheus/node-exporter
+PrivateTmp=yes
+PrivateNetwork=yes
+CapabilityBoundingSet=CAP_SETGID CAP_SETUID
