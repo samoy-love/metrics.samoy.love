@@ -4,8 +4,8 @@
 
 [![CI](https://github.com/samoy-love/metrics.samoy.love/actions/workflows/ci.yml/badge.svg)](https://github.com/samoy-love/metrics.samoy.love/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Prometheus](https://img.shields.io/badge/Prometheus-v3.13.2-e6522c)
-![Grafana](https://img.shields.io/badge/Grafana-13.1.3-f46800)
+![Prometheus](https://img.shields.io/badge/Prometheus-v3.17.0-e6522c)
+![Grafana](https://img.shields.io/badge/Grafana-13.4.1-f46800)
 
 Monitoring and product analytics for the single small server that runs all of
 [samoy.love](https://samoy.love): five sites, several services and a desktop
@@ -152,11 +152,11 @@ result.
 
 | Component | Version | Role |
 |---|---|---|
-| Prometheus | v3.13.2 | metric storage, 90 days or 8 GB |
-| Grafana | 13.1.3 | dashboards, alert rules, routing and Telegram delivery |
-| grafana-image-renderer | v5.12.0 | chart screenshot attached to an alert |
-| node_exporter | v1.12.1 | CPU, memory, disk, network, systemd unit state, textfile |
-| blackbox_exporter | v0.28.0 | availability, response time and certificate expiry |
+| Prometheus | v3.17.0 | metric storage, 90 days or 8 GB |
+| Grafana | 13.4.1 | dashboards, alert rules, routing and Telegram delivery |
+| grafana-image-renderer | v5.12.15 | chart screenshot attached to an alert |
+| node_exporter | v1.13.1 | CPU, memory, disk, network, systemd unit state, textfile |
+| blackbox_exporter | v0.30.0 | availability, response time and certificate expiry |
 | nginxlog_exporter | v1.11.0 | site traffic and interface events from nginx logs |
 
 Docker Compose, scrape interval 30 s. Resource limits are set in

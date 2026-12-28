@@ -4,8 +4,8 @@
 
 [![CI](https://github.com/samoy-love/metrics.samoy.love/actions/workflows/ci.yml/badge.svg)](https://github.com/samoy-love/metrics.samoy.love/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Prometheus](https://img.shields.io/badge/Prometheus-v3.13.2-e6522c)
-![Grafana](https://img.shields.io/badge/Grafana-13.1.3-f46800)
+![Prometheus](https://img.shields.io/badge/Prometheus-v3.17.0-e6522c)
+![Grafana](https://img.shields.io/badge/Grafana-13.4.1-f46800)
 
 Мониторинг и продуктовая аналитика одного маленького сервера, на котором живёт
 всё [samoy.love](https://samoy.love): пять сайтов, несколько сервисов и
@@ -153,13 +153,13 @@ Alertmanager в стеке больше нет. Раньше правила за
 
 | Компонент | Версия | Роль |
 |---|---|---|
-| Prometheus | v3.13.2 | хранилище метрик, 90 дней или 8 ГБ |
-| Grafana | 13.1.3 | панели, правила алертинга, маршрутизация и доставка в Telegram |
-| grafana-image-renderer | v5.12.0 | скриншот графика к алерту |
-| node_exporter | v1.12.1 | CPU, память, диск, сеть, состояние юнитов, textfile |
+| Prometheus | v3.17.0 | хранилище метрик, 90 дней или 8 ГБ |
+| Grafana | 13.4.1 | панели, правила алертинга, маршрутизация и доставка в Telegram |
+| grafana-image-renderer | v5.12.15 | скриншот графика к алерту |
+| node_exporter | v1.13.1 | CPU, память, диск, сеть, состояние юнитов, textfile |
 | node_exporter на хосте | 1.10.2 (пакет) | температуры, вентиляторы, ZFS, SMART, шейпер — то, чего не видно из контейнера |
-| метрики Incus | встроены в Incus 7.4 | CPU, память, диск и сеть по каждому контейнеру и виртуалке |
-| blackbox_exporter | v0.28.0 | доступность, время ответа, срок сертификата |
+| метрики Incus | встроены в Incus 7.8 | CPU, память, диск и сеть по каждому контейнеру и виртуалке |
+| blackbox_exporter | v0.30.0 | доступность, время ответа, срок сертификата |
 | nginxlog_exporter | v1.11.0 | посещаемость и события интерфейса из журналов nginx |
 
 Docker Compose, интервал сбора 30 с. Лимиты заданы в `docker-compose.yml`
