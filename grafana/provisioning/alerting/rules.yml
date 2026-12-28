@@ -1177,7 +1177,7 @@ groups:
         execErrState: Error
         for: 0m
         labels: { severity: warning, area: server }
-        annotations: { summary: "Проводной интерфейс eno1 терял несущую", description: "Проводной линк сервера пропадал за последний час. За неделю до 19.09.2026 было 4 перепада — кабель или порт роутера.", value: '{{ if $values.A }}{{ humanize $values.A.Value }}{{ else }}нет данных{{ end }}', threshold: "больше 3600", runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#hw-link-flap", __dashboardUid__: "samoylove-hardware", __panelId__: "53" }
+        annotations: { summary: "Проводной интерфейс eno1 терял несущую", description: "Проверьте время потери и восстановления связи по журналу ядра и сопоставьте с перезапусками точки доступа. Считаются оба перехода. Первый час после загрузки хоста исключён.", value: '{{ if $values.A }}{{ printf "%.0f" $values.A.Value }}{{ else }}нет данных{{ end }}', threshold: "хотя бы одна смена состояния за час", runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#hw-link-flap", __dashboardUid__: "samoylove-hardware", __panelId__: "53" }
 
       - uid: hw-time-not-synced
         title: "Сервер: часы хоста не синхронизированы"
@@ -5861,7 +5861,7 @@ groups:
           description: Сбой отправки через {{ $labels.integration }}. Проверить журнал Grafana, сеть и ответ API. Возможен успешный повтор. Тестовое сообщение не отправлять автоматически.
             При отказе того же канала этот алерт тоже не гарантирует доставку.
           threshold: Новая ошибка отправки за 15 минут, включая первое появление счётчика
-          value: '{{ if $values.A }}{{ $values.A.Value }}{{ else }}нет данных{{ end }}'
+          value: '{{ if $values.A }}{{ printf "%.0f" $values.A.Value }}{{ else }}нет данных{{ end }}'
           runbook_url: https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#mon-notification-failed
           __dashboardUid__: samoylove-reliability
           __panelId__: '44'
