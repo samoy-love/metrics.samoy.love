@@ -3135,8 +3135,18 @@ groups:
               # конца сессии (и до получаса ждёт авто-клип), а тревога уже
               # звала чинить исправного работника. Застрял — значит, дела
               # ждали его всё это время и он не сделал ни одного.
+              # При сбое Steam все коды могут получить ошибку, тогда текущая
+              # отметка успеха сбрасывается в ноль. Сохраняем видимые успехи
+              # последних шести часов. Без отметки проверяем и начало окна.
               expr: |
-                (time() - cs2_worker_last_success_timestamp_seconds{worker!="доставка"} > 21600)
+                (
+                  time() - (max_over_time(cs2_worker_last_success_timestamp_seconds{worker!="доставка"}[6h]) > 0) > 21600
+                  or (
+                    max_over_time(cs2_worker_last_success_timestamp_seconds{worker!="доставка"}[6h]) == 0
+                    and on(worker) cs2_worker_backlog offset 6h > 0
+                  )
+                )
+                and on(worker) cs2_worker_last_success_timestamp_seconds
                 and on(worker) min_over_time(cs2_worker_backlog[6h]) > 0
                 unless on(worker) cs2_worker_enabled == 0
               instant: true
@@ -3157,7 +3167,7 @@ groups:
         execErrState: Error
         for: 30m
         labels: { severity: warning, area: cs2 }
-        annotations: { summary: "Работник {{ $labels.worker }} шесть часов не сделал ни одного дела, хотя его ждут дела", description: "Работник запущен, очередь у него непустая (cs2_worker_backlog), а следов работы в базе шесть часов нет: круг падает молча. Для игрока это затор в цепочке без единой ошибки в журнале. Тишина при пустой очереди — норма (никто не играл) и тревогой не считается: до 11.09.2026 правило этого не различало и горело весь вечер. Очередь при этом должна быть непустой все шесть часов: дела, появившиеся после тихой ночи, работник ещё не обязан был сделать (с 27.09.2026). Доставка исключена: сводки штатно ждут окончания сессии, клипа и тихих часов. Её задержку проверяет cs2-chain-waiting по просроченному сроку отправки, а не времени последней отправки.", value: '{{ if $values.A }}{{ humanizeDuration $values.A.Value }}{{ else }}нет данных{{ end }}', threshold: "держится 30 мин", runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#cs2-worker-silent", __dashboardUid__: "samoylove-cs2", __panelId__: "401" }
+        annotations: { summary: "Работник {{ $labels.worker }} шесть часов не сделал ни одного дела, хотя его ждут дела", description: "Работник запущен, очередь у него непустая (cs2_worker_backlog), а следов работы в базе шесть часов нет: круг падает молча. Для игрока это затор в цепочке без единой ошибки в журнале. Тишина при пустой очереди — норма (никто не играл) и тревогой не считается: до 11.09.2026 правило этого не различало и горело весь вечер. Очередь при этом должна быть непустой все шесть часов: дела, появившиеся после тихой ночи, работник ещё не обязан был сделать (с 27.09.2026). Доставка исключена: сводки штатно ждут окончания сессии, клипа и тихих часов. Её задержку проверяет cs2-chain-waiting по просроченному сроку отправки, а не времени последней отправки.", value: '{{ if $values.A }}{{ if $values.A.Value }}{{ humanizeDuration $values.A.Value }}{{ else }}нет отметки за 6 ч{{ end }}{{ else }}нет данных{{ end }}', threshold: "держится 30 мин", runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#cs2-worker-silent", __dashboardUid__: "samoylove-cs2", __panelId__: "401" }
       - uid: cs2-worker-mark-silent
         title: "Пристрелка: фоновый работник молчит"
         condition: C
@@ -3955,11 +3965,19 @@ groups:
             datasourceUid: samoylove-prometheus
             relativeTimeRange: { from: 600, to: 0 }
             model:
-              # На cs2-win HLAE запускает cs2.exe мимо Steam, и скачанное
-              # обновление не встанет никогда — полчаса хватает, чтобы не
-              # будить на время самой закачки. На Linux Steam ставит сам:
-              # три часа — это уже вставший клиент Steam.
-              expr: 'cs2_render_game_update_seconds{engine="hlae"} > 1800 or cs2_render_game_update_seconds{engine="linux"} > 10800'
+              # Windows ставит обновление при запуске. На Linux Steam вправе
+              # перенести загрузку. Учитываем только подтверждённое расписание
+              # и сохраняем общий предел ожидания при повторных переносах.
+              expr: |
+                cs2_render_game_update_seconds{engine="hlae"} > 1800
+                or (
+                  cs2_render_game_update_seconds{engine="linux"} > 10800
+                  unless on(engine) (
+                    cs2_steam_scheduled_timestamp_seconds{instance="cs2-render",job="node-containers",engine="linux"} > time()
+                    and on(instance, job, engine) abs(time() - cs2_steam_checked_timestamp_seconds) < 240
+                    and on(engine) cs2_render_game_update_seconds{engine="linux"} < 43200
+                  )
+                )
               instant: true
               refId: A
           - refId: C
@@ -3978,7 +3996,7 @@ groups:
         execErrState: Error
         for: 5m
         labels: { severity: warning, area: cs2 }
-        annotations: { summary: "Steam ждёт поставить обновление CS2 на машине рендера (машина — метка engine)", description: "Пока оно не встало, новые демки не читаются старой игрой, а новая HLAE, собранная под новую игру, её не поднимает. На cs2-win: мягко остановить работника (C:\\cs2\\stop-render.ps1), запустить CS2 через Steam разовой задачей в сеансе render (steam://run/730), дождаться, когда buildid в appmanifest_730.acf сравняется с TargetBuildID, погасить игру и запустить задачу cs2-render — проба при старте проверит движок. Если HLAE под новую игру ещё нет, проба упадёт, и заказы уйдут на Linux. На Linux — смотреть клиент Steam в cs2-render. Карточка машины в админке cs2 пишет, какая сборка ждёт.", value: '{{ if $values.A }}{{ humanizeDuration $values.A.Value }}{{ else }}нет данных{{ end }}', threshold: "дольше 3 ч, держится 5 мин", runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#cs2-render-game-update-stuck", __dashboardUid__: "samoylove-cs2", __panelId__: "911" }
+        annotations: { summary: "Steam ждёт поставить обновление CS2 на машине рендера (машина — метка engine)", description: "Пока оно не встало, новые демки не читаются старой игрой, а новая HLAE, собранная под новую игру, её не поднимает. На cs2-win: мягко остановить работника (C:\\cs2\\stop-render.ps1), запустить CS2 через Steam разовой задачей в сеансе render (steam://run/730), дождаться, когда buildid в appmanifest_730.acf сравняется с TargetBuildID, погасить игру и запустить задачу cs2-render — проба при старте проверит движок. Если HLAE под новую игру ещё нет, проба упадёт, и заказы уйдут на Linux. На Linux проверьте Steam и журнал cs2-render-update. Пока срок плановой загрузки ещё впереди, тревога ждёт до этого срока, максимум 12 часов от появления обновления. Если расписание не прочитано или старше четырёх минут, действует обычный порог.", value: '{{ if $values.A }}{{ humanizeDuration $values.A.Value }}{{ else }}нет данных{{ end }}', threshold: 'Windows — 30 мин, Linux — 3 ч с учётом расписания. Выдержка 5 мин', runbook_url: "https://github.com/samoy-love/metrics.samoy.love/blob/main/docs/runbook.md#cs2-render-game-update-stuck", __dashboardUid__: "samoylove-cs2", __panelId__: "911" }
 
       - uid: cs2-chain-no-leader
         title: "Пристрелка: цепочку никто не ведёт"

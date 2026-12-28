@@ -905,3 +905,88 @@ tests:
       exp_samples:
       - labels: '{}'
         value: 1
+
+  - name: A recent success survives the Steam history error that resets the gauge to zero
+    interval: 1m
+    input_series:
+      - series: 'cs2_worker_last_success_timestamp_seconds{worker="коды"}'
+        values: '0+0x359 21600 0+0x399'
+      - series: 'cs2_worker_backlog{worker="коды"}'
+        values: '6+0x760'
+    promql_expr_test:
+      - { rule_uid: cs2-worker-silent, eval_time: 30m, exp_samples: [] }
+      - { rule_uid: cs2-worker-silent, eval_time: 7h, exp_samples: [] }
+      - rule_uid: cs2-worker-silent
+        eval_time: 12h1m
+        exp_samples:
+          - { labels: '{worker="коды"}', value: 0 }
+    alert_rule_test:
+      - { alertname: cs2-worker-silent, eval_time: 7h, exp_alerts: [] }
+      - alertname: cs2-worker-silent
+        eval_time: 12h31m
+        exp_alerts:
+          - exp_labels: {worker: коды, severity: warning, area: cs2}
+
+  - name: A fresh Linux schedule leaves HLAE alerts intact and cannot defer Linux forever
+    interval: 1m
+    input_series:
+      - series: 'cs2_render_game_update_seconds{engine="linux"}'
+        values: '10800+60x7 43200+60x6'
+      - series: 'cs2_render_game_update_seconds{engine="hlae"}'
+        values: '1800+60x14'
+      - series: 'cs2_steam_scheduled_timestamp_seconds{job="node-containers",instance="cs2-render",engine="linux"}'
+        values: '3600+0x14'
+      - series: 'cs2_steam_checked_timestamp_seconds{job="node-containers",instance="cs2-render",engine="linux"}'
+        values: '0+60x14'
+    promql_expr_test:
+      - { rule_uid: cs2-render-game-update-stuck, eval_time: 0m, exp_samples: [] }
+      - rule_uid: cs2-render-game-update-stuck
+        eval_time: 6m
+        exp_samples:
+          - { labels: 'cs2_render_game_update_seconds{engine="hlae"}', value: 2160 }
+      - rule_uid: cs2-render-game-update-stuck
+        eval_time: 8m
+        exp_samples:
+          - { labels: 'cs2_render_game_update_seconds{engine="hlae"}', value: 2280 }
+          - { labels: 'cs2_render_game_update_seconds{engine="linux"}', value: 43200 }
+    alert_rule_test:
+      - alertname: cs2-render-game-update-stuck
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels: {engine: hlae, severity: warning, area: cs2}
+      - alertname: cs2-render-game-update-stuck
+        eval_time: 13m
+        exp_alerts:
+          - exp_labels: {engine: hlae, severity: warning, area: cs2}
+          - exp_labels: {engine: linux, severity: warning, area: cs2}
+
+  - name: Missing, expired or stale schedules do not suppress a stalled update
+    interval: 1m
+    input_series:
+      - series: 'cs2_render_game_update_seconds{engine="linux"}'
+        values: '11900+0x16'
+      - series: 'cs2_steam_scheduled_timestamp_seconds{job="node-containers",instance="cs2-render",engine="linux"}'
+        values: '_ 120 120 3600+0x12'
+      - series: 'cs2_steam_checked_timestamp_seconds{job="node-containers",instance="cs2-render",engine="linux"}'
+        values: '_ 60 120 180+0x12'
+    promql_expr_test:
+      - rule_uid: cs2-render-game-update-stuck
+        eval_time: 0m
+        exp_samples:
+          - { labels: 'cs2_render_game_update_seconds{engine="linux"}', value: 11900 }
+      - { rule_uid: cs2-render-game-update-stuck, eval_time: 1m, exp_samples: [] }
+      - rule_uid: cs2-render-game-update-stuck
+        eval_time: 2m
+        exp_samples:
+          - { labels: 'cs2_render_game_update_seconds{engine="linux"}', value: 11900 }
+      - { rule_uid: cs2-render-game-update-stuck, eval_time: 6m, exp_samples: [] }
+      - rule_uid: cs2-render-game-update-stuck
+        eval_time: 7m
+        exp_samples:
+          - { labels: 'cs2_render_game_update_seconds{engine="linux"}', value: 11900 }
+    alert_rule_test:
+      - { alertname: cs2-render-game-update-stuck, eval_time: 11m, exp_alerts: [] }
+      - alertname: cs2-render-game-update-stuck
+        eval_time: 12m
+        exp_alerts:
+          - exp_labels: {engine: linux, severity: warning, area: cs2}
